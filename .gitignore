@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.idea/
+.vscode/
+.DS_Store
+*.log
+*.usd.meshy-tmp
+/build/
+/dist/
+
+# Release artifacts (uploaded to GitHub Releases instead)
+meshy-omniverse-bridge-v*.zip

@@ -1,0 +1,30 @@
+[package]
+version = "0.1.0"
+title = "Meshy Bridge"
+description = "Receive Meshy AI models directly into NVIDIA Omniverse / Isaac Sim from the Meshy webapp."
+authors = ["Meshy AI"]
+repository = "https://github.com/meshy-dev/meshy-omniverse-bridge"
+category = "Services"
+readme = "docs/README.md"
+changelog = "docs/CHANGELOG.md"
+keywords = ["meshy", "bridge", "importer", "usd", "usdz", "isaac", "ai"]
+preview_image = "docs/icon.svg"
+icon = "docs/icon.svg"
+
+[dependencies]
+"omni.kit.uiapp" = {}
+"omni.kit.asset_converter" = {}
+"omni.usd" = {}
+
+[[python.module]]
+name = "ai.meshy.bridge"
+
+[settings]
+# Local HTTP port the bridge listens on. Must match constants/links.ts port 5331
+# in the Meshy webapp.
+exts."ai.meshy.bridge".server.host = "127.0.0.1"
+exts."ai.meshy.bridge".server.port = 5331
+
+[python.pipapi]
+requirements = ["aiohttp"]
+use_online_index = true
