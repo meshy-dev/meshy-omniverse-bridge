@@ -84,10 +84,10 @@ Meshy Omniverse Bridge (Kit extension, aiohttp server)
 Active USD Stage
 ```
 
-The extension follows the same `/status` + `/import` Send-To contract as
-Meshy's other DCC bridges (Blender, Unity, Unreal, Maya, 3DS Max, Godot),
-so the webapp side wires up the OV/Isaac tile with the same code path as
-the others. Bridge listens on `port: 5331`, accepts `format: "usdz"`.
+The extension uses the same `/status` + `/import` handshake as Meshy's other
+DCC bridges (Blender, Unity, Unreal, Maya, 3DS Max, Godot). It listens on port
+`5331` and receives `format: "usdz"`; see [Send To contract](#send-to-contract)
+for the full request and response rules.
 
 ### API Endpoints
 
@@ -176,7 +176,7 @@ Set in `extension.toml` or override via Kit launch args
 | Key | Default | Description |
 |-----|---------|-------------|
 | `exts."ai.meshy.bridge".server.host` | `127.0.0.1` | Bind address |
-| `exts."ai.meshy.bridge".server.port` | `5331` | Must match webapp `DCC_LIST.omniverse.port` |
+| `exts."ai.meshy.bridge".server.port` | `5331` | Listen port. The Meshy webapp always sends to `5331` |
 
 ### Local Development
 
@@ -222,21 +222,43 @@ meshy-omniverse-bridge/
             └── CHANGELOG.md
 ```
 
-### Webapp Contract — keep in sync
+### Send To contract
 
-The bridge port + payload schema is hard-coded webapp-side in:
+The Meshy webapp's **Send to → OV/Isaac** button talks to this extension over
+HTTP on the user's own machine. It first calls `GET /status` on port `5331` to
+check that the bridge is running, then sends the model with `POST /import`.
 
-- `features/task/config/dcc.tsx` — `DCC_LIST` entry + `useDCCList`
-- `features/task/api/send-to-dcc.tsx` — `sendUrlToDCC` (action-menu path)
-- `components/workspace/Toolbar/ModelDownloader/DCCBridgeButton.tsx` —
-  `sendModelUrlToDCC` (toolbar popover path)
-- `components/workspace-v2/Viewport/Toolbar/hooks/usePluginPopover.tsx` —
-  intercepts OV clicks to open the Sim-Ready dialog
-- `features/task/sim-ready/` — dialog component, zustand store, types
-- `next.config.ts` — `connect-src` must include `http://localhost:5331`
+`GET /status` always answers `200` with
+`{"status": "ok", "dcc": "omniverse", "version": "<bridge version>"}`.
+`OPTIONS` on either path answers `204` with the CORS headers.
 
-Changing `port`, `format`, the `/import` payload schema, or the
-`simReady` shape requires updating both repos in the same PR.
+`POST /import` takes a JSON object. The bridge reads these fields and ignores
+any others:
+
+| Field | Required | Behavior |
+|-------|----------|----------|
+| `url` | yes | Download URL of the model, a non-empty string. |
+| `format` | no, default `usdz` | String used as the downloaded file's extension. `usd` / `usda` / `usdc` / `usdz` are referenced as-is; anything else (e.g. `glb`, `fbx`) is converted with `omni.kit.asset_converter` first. The webapp sends `usdz`. |
+| `name` | no | String used for the prim name under `/World`. Characters outside `A-Z a-z 0-9 _` become `_`, and a leading digit gets a `Meshy_` prefix. A name that ends up empty (including one made only of non-ASCII characters) becomes `Meshy_<8 hex chars>`; a name already in use gets `_2`, `_3`, … |
+| `simReady` | no | Physics and semantics options, see [Sim-Ready payload schema](#sim-ready-payload-schema). The older key `sim_ready` is also read. |
+
+The response is sent once the download, conversion and stage edit have
+finished:
+
+| Status | Body | When |
+|--------|------|------|
+| `200` | `{"status": "ok", "prim": "<prim path>"}` | The model is referenced on the active stage at `prim` (the sanitized, de-duplicated name under `/World`), with Sim-Ready schemas applied when requested. |
+| `400` | `{"status": "error", "message": "..."}` | A request check failed: the body is not valid JSON, `url` is missing, not a string or not a parsable URL, `simReady` is not an object, or a `simReady` value fails validation. |
+| `500` | `{"status": "error", "message": "..."}` | The import failed, e.g. the download failed (network error, non-2xx response, or the 5-minute download timeout), asset conversion failed, no stage is open, or the USD layer has no `defaultPrim`. |
+
+A body that is valid JSON but not an object, or a `format` that is not a
+string, is not checked up front: it gets a plain-text `500` without CORS
+headers.
+
+The webapp only sends to port `5331`. Changing the port, the endpoints or the
+meaning of these fields needs a matching change in the Meshy webapp, so keep
+changes backward compatible: add new fields as optional and leave existing
+ones as they are.
 
 ### Notes
 

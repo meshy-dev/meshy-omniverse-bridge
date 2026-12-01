@@ -20,8 +20,8 @@ icon = "docs/icon.svg"
 name = "ai.meshy.bridge"
 
 [settings]
-# Local HTTP port the bridge listens on. Must match constants/links.ts port 5331
-# in the Meshy webapp.
+# Local address the bridge listens on. Send To in the Meshy webapp always
+# targets port 5331, so other ports only work for manual testing.
 exts."ai.meshy.bridge".server.host = "127.0.0.1"
 exts."ai.meshy.bridge".server.port = 5331
 
