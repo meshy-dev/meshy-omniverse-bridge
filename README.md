@@ -23,7 +23,7 @@ Grab the latest extension zip from the [Releases](../../releases) page:
 
 | File | Notes |
 |------|-------|
-| `meshy-omniverse-bridge-v<version>.zip` | Drop into Kit's Extension Manager |
+| `ai.meshy.bridge-<version>.zip` | Drop into Kit's Extension Manager |
 
 ### Usage
 
@@ -146,9 +146,9 @@ Invalid Sim-Ready parameters are rejected with `400`.
 | `mass` | positive float (kg) | — | Optional explicit mass. If omitted together with `density`, the bridge does not author either MassAPI value. |
 | `density` | positive float (kg/m³) | — | Optional explicit density. Used only when `mass` is omitted. |
 | `collisionApproximation` | enum | `convexHull` | `convexHull`, `convexDecomposition`, `meshSimplification`, `boundingCube`, `boundingSphere`, `none`. Dynamic bodies reject `meshSimplification` and `none`. |
-| `material.staticFriction` | float (0..1) | `0.5` | |
-| `material.dynamicFriction` | float (0..1) | `0.5` | |
-| `material.restitution` | float (0..1) | `0.0` | |
+| `material.staticFriction` | float, expected 0..1 | `0.5` | Not validated or clamped: converted with `float()` and authored as given. |
+| `material.dynamicFriction` | float, expected 0..1 | `0.5` | Not validated or clamped: converted with `float()` and authored as given. |
+| `material.restitution` | float, expected 0..1 | `0.0` | Not validated or clamped: converted with `float()` and authored as given. |
 | `heightMeters` | float (m) | — | Real-world height. When set, replaces the default `metersPerUnit` scaling so the post-import bounding-box Z extent equals this value. |
 | `semanticLabels` | array | — | Modern semantic labels, each `{ "taxonomy": "class" \| "wikidata_qcode", "labels": string[] }`. QCode labels must match `^Q[1-9][0-9]*$`. |
 | `semanticClass` | string | — | Legacy compatibility field. Merged into `semanticLabels` as taxonomy `class` and also authored through legacy `SemanticsAPI("class")`. |
@@ -239,7 +239,7 @@ any others:
 |-------|----------|----------|
 | `url` | yes | Download URL of the model, a non-empty string. |
 | `format` | no, default `usdz` | String used as the downloaded file's extension. `usd` / `usda` / `usdc` / `usdz` are referenced as-is; anything else (e.g. `glb`, `fbx`) is converted with `omni.kit.asset_converter` first. The webapp sends `usdz`. |
-| `name` | no | String used for the prim name under `/World`. Characters outside `A-Z a-z 0-9 _` become `_`, and a leading digit gets a `Meshy_` prefix. A name that ends up empty (including one made only of non-ASCII characters) becomes `Meshy_<8 hex chars>`; a name already in use gets `_2`, `_3`, … |
+| `name` | no | String used for the prim name under `/World`. Characters outside `A-Z a-z 0-9 _` become `_`, leading and trailing `_` are trimmed, and a name that then starts with a digit gets a `Meshy_` prefix. A name that ends up empty (including one made only of non-ASCII characters) becomes `Meshy_<8 hex chars>`; a name already in use gets `_2`, `_3`, … |
 | `simReady` | no | Physics and semantics options, see [Sim-Ready payload schema](#sim-ready-payload-schema). The older key `sim_ready` is also read. |
 
 The response is sent once the download, conversion and stage edit have
@@ -251,9 +251,10 @@ finished:
 | `400` | `{"status": "error", "message": "..."}` | A request check failed: the body is not valid JSON, `url` is missing, not a string or not a parsable URL, `simReady` is not an object, or a `simReady` value fails validation. |
 | `500` | `{"status": "error", "message": "..."}` | The import failed, e.g. the download failed (network error, non-2xx response, or the 5-minute download timeout), asset conversion failed, no stage is open, or the USD layer has no `defaultPrim`. |
 
-A body that is valid JSON but not an object, or a `format` that is not a
-string, is not checked up front: it gets a plain-text `500` without CORS
-headers.
+A body that is valid JSON but not an object is not checked up front: it gets
+a plain-text `500` without CORS headers. `format` is not type-checked either:
+a falsy non-string value (`false`, `0`, `null`) falls back to `usdz`, and any
+other non-string value gets the same plain-text `500`.
 
 The webapp only sends to port `5331`. Changing the port, the endpoints or the
 meaning of these fields needs a matching change in the Meshy webapp, so keep
