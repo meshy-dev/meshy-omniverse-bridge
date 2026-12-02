@@ -19,7 +19,7 @@ No API keys, no login inside Omniverse -- all auth stays in the webapp session.
 
 ## Configuration
 
-The bridge listens on `127.0.0.1:5331` by default. Override the port via Kit launch args: `--/exts/ai.meshy.bridge/server/port=5331`.
+The bridge listens on `127.0.0.1:5331` by default. Override the port via Kit launch args: `--/exts/ai.meshy.bridge/server/port=5331`. Send To on meshy.ai always targets port 5331, so use another port only for manual testing.
 
 ## Links
 
